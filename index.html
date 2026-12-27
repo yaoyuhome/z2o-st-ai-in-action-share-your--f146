@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Workflow OS — Superteam Ukraine AI in Action</title>
+  <style>
+    :root {
+      --bg: #0b0e14;
+      --panel: #121722;
+      --panel-2: #182030;
+      --border: #263147;
+      --text: #e6edf7;
+      --muted: #93a4be;
+      --accent: #14f195;
+      --accent-2: #9945ff;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --radius: 14px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: radial-gradient(circle at 15% 0%, rgba(153, 69, 255, 0.14), transparent 38%),
+                  radial-gradient(circle at 85% 10%, rgba(20, 241, 149, 0.10), transparent 35%),
+                  var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+    }
+    .wrap {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 28px 20px 64px;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 16px;
+      padding-bottom: 24px;
+      border-bottom: 1px solid var(--border);
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: rgba(20, 241, 149, 0.12);
+      color: var(--accent);
+      border: 1px solid rgba(20, 241, 149, 0.35);
+    }
+    h1 {
+      margin: 10px 0 6px;
+      font-size: clamp(26px, 4vw, 38px);
+      letter-spacing: -0.02em;
+    }
+    .subtitle {
+      margin: 0;
+      color: var(--muted);
+      max-width: 680px;
+      font-size: 15px;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      padding: 12px 16px;
+      border-radius: var(--radius);
+    }
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 150px;
+    }
+    .control-group label {
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+    }
+    .control-group input[type="range"] {
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+      margin: 24px 0;
+    }
+    .kpi {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+    }
+    .kpi-label {
+      font-size: 12px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .kpi-val {
+      font-size: 28px;
+      font-weight: 700;
+      margin: 6px 0 2px;
+      font-variant-numeric: tabular-nums;
+    }
+    .kpi-val.accent { color: var(--accent); }
+    .kpi-sub { font-size: 12px; color: var(--muted); }
+    .layout {
+      display: grid;
+      grid-template-columns: 1.05fr 1.25fr;
+      gap: 20px;
+      align-items: start;
+    }
+    @media (max-width: 900px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+    }
+    .card h2 {
+      margin: 0 0 6px;
+      font-size: 18px;
+    }
+    .card-desc {
+      margin: 0 0 16px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .wf-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .wf-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 13px 14px;
+      border-radius: 11px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      transition: border-color 0.15s ease, transform 0.12s ease;
+    }
+    .wf-item:hover { border-color: #465a80; }
+    .wf-item.active {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px rgba(20, 241, 149, 0.25);
+    }
+    .wf-check {
+      margin-top: 3px;
+      width: 18px;
+      height: 18px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    .wf-meta { flex: 1; }
+    .wf-cat {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--accent-2);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .wf-title { font-weight: 600; font-size: 14px; margin: 2px 0; }
+    .wf-stats { font-size: 12px; color: var(--muted); }
+    .bar-wrap { margin-top: 18px; }
+    .bar-row { margin-bottom: 10px; }
+    .bar-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .bar-track {
+      height: 10px;
+      background: #0d121c;
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.3s ease;
+    }
+    .bar-fill.manual { background: linear-gradient(90deg, #64748b, #94a3b8); }
+    .bar-fill.ai { background: linear-gradient(90deg, var(--accent-2), var(--accent)); }
+    .pipeline {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin: 14px 0 18px;
+    }
+    .step {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--accent);
+      border-radius: 10px;
+      padding: 11px 14px;
+    }
+    .step-top {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .step-tool {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--accent);
+      background: rgba(20, 241, 149, 0.1);
+      padding: 2px 7px;
+      border-radius: 6px;
+    }
+    .step-io { font-size: 12px; color: var(--muted); margin-top: 4px; }
+    .step-check { font-size: 12px; color: #cbd5e1; margin-top: 4px; }
+    .prompt-box {
+      position: relative;
+      background: #0a0d13;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      font-family: var(--mono);
+      font-size: 12px;
+      white-space: pre-wrap;
+      color: #cfe4ff;
+      overflow-x: auto;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(20, 241, 149, 0.14);
+      color: var(--accent);
+      border: 1px solid rgba(20, 241, 149, 0.4);
+      padding: 7px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn:hover { background: rgba(20, 241, 149, 0.22); }
+    .btn.secondary {
+      background: var(--panel-2);
+      color: var(--text);
+      border-color: var(--border);
+    }
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 10px 0 16px;
+    }
+    .tool-pill {
+      text-decoration: none;
+      font-size: 12px;
+      color: var(--text);
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      padding: 5px 10px;
+      border-radius: 999px;
+    }
+    .tool-pill:hover { border-color: var(--accent); color: var(--accent); }
+    .pitfall-list {
+      margin: 8px 0 0;
+      padding-left: 18px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .linter-section { margin-top: 22px; }
+    textarea {
+      width: 100%;
+      min-height: 125px;
+      background: #0a0d13;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      font-family: var(--mono);
+      font-size: 12.5px;
+      resize: vertical;
+    }
+    .linter-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px;
+      margin-top: 14px;
+    }
+    .crit {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 12px;
+    }
+    .crit.pass { border-left: 3px solid var(--accent); }
+    .crit.fail { border-left: 3px solid var(--warn); }
+    footer {
+      margin-top: 32px;
+      padding-top: 18px;
+      border-top: 1px solid var(--border);
+      font-size: 13px;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    footer a { color: var(--accent); text-decoration: none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <span class="badge">Superteam Ukraine &middot; AI in Action</span>
+        <h1>AI Workflow OS</h1>
+        <p class="subtitle">
+          A practical, replicable operating system of connected AI workflows, deduplicated tool economics,
+          and live prompt-engineering diagnostics for Solana builders, creators, and operators.
+        </p>
+      </div>
+      <div class="controls">
+        <div class="control-group">
+          <label><span>Hourly Rate</span><strong id="rateOut">$50/hr</strong></label>
+          <input id="rateSlider" type="range" min="15" max="200" step="5" value="50" />
+        </div>
+        <div class="control-group">
+          <label><span>Team Size</span><strong id="teamOut">1 builder</strong></label>
+          <input id="teamSlider" type="range" min="1" max="10" step="1" value="1" />
+        </div>
+      </div>
+    </header>
+
+    <section class="kpi-grid" aria-label="ROI Summary">
+      <div class="kpi">
+        <div class="kpi-label">Weekly Time Reclaimed</div>
+        <div class="kpi-val accent" id="kpiWeekly">0 hrs</div>
+        <div class="kpi-sub" id="kpiReduction">0% faster execution</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Annual Hours Saved</div>
+        <div class="kpi-val" id="kpiAnnual">0 hrs</div>
+        <div class="kpi-sub" id="kpiWorkweeks">0 full workweeks/yr</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Deduplicated Tool Stack</div>
+        <div class="kpi-val" id="kpiCost">$0/mo</div>
+        <div class="kpi-sub" id="kpiSubSave">Saved $0/mo via shared tools</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Net Annual Leverage</div>
+        <div class="kpi-val accent" id="kpiNet">$0</div>
+        <div class="kpi-sub" id="kpiRoi">ROI: 0%</div>
+      </div>
+    </section>
+
+    <div class="layout">
+      <section class="card">
+        <h2>1. Compose Your AI Workflow Stack</h2>
+        <p class="card-desc">
+          Toggle workflows to include in your weekly ROI calculation. Click any row to inspect its pipeline,
+          connected tools, pitfalls, and copyable prompt contract.
+        </p>
+        <div class="wf-list" id="wfList"></div>
+
+        <div class="bar-wrap">
+          <div class="bar-row">
+            <div class="bar-label"><span>Manual Baseline</span><span id="manualHrsLabel">0 hrs/wk</span></div>
+            <div class="bar-track"><div class="bar-fill manual" id="manualBar" style="width:100%"></div></div>
+          </div>
+          <div class="bar-row">
+            <div class="bar-label"><span>AI-Augmented Stack</span><span id="aiHrsLabel">0 hrs/wk</span></div>
+            <div class="bar-track"><div class="bar-fill ai" id="aiBar" style="width:30%"></div></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" id="inspector">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+          <div>
+            <div class="wf-cat" id="insCat"></div>
+            <h2 id="insTitle" style="margin-top:2px;"></h2>
+          </div>
+          <button class="btn" id="copyPromptBtn" type="button">Copy Prompt Template</button>
+        </div>
+        <p class="card-desc" id="insSummary"></p>
+
+        <div class="pill-row" id="insTools"></div>
+
+        <strong style="font-size:13px;">Connected Pipeline &amp; Human Checkpoints</strong>
+        <div class="pipeline" id="insSteps"></div>
+
+        <strong style="font-size:13px;">Production Prompt Contract</strong>
+        <div class="prompt-box" id="insPrompt"></div>
+
+        <div style="margin-top:14px;">
+          <strong style="font-size:13px;">Mistakes to Avoid</strong>
+          <ul class="pitfall-list" id="insPitfalls"></ul>
+        </div>
+      </section>
+    </div>
+
+    <section class="card linter-section">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
+        <div>
+          <h2>2. Live Prompt Craft Linter</h2>
+          <p class="card-desc" style="margin-bottom:0;">
+            Test any prompt against 6 engineering guardrails (Role, Context, Constraints, Output Schema, Verification, Delimiters).
+          </p>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button class="btn secondary" id="loadWeakBtn" type="button">Load Weak Example</button>
+          <button class="btn secondary" id="loadStrongBtn" type="button">Load Pro Contract</button>
+          <span class="badge" id="lintBadge">Score: 0/100</span>
+        </div>
+      </div>
+      <textarea id="promptInput" aria-label="Prompt to evaluate"></textarea>
+      <div class="linter-grid" id="lintResults"></div>
+    </section>
+
+    <footer>
+      <span>Built for <strong>Superteam Ukraine</strong> &ldquo;AI in Action&rdquo; &middot; Zero-dependency Python + HTML5.</span>
+      <span>Charity-direct open-source support: <a href="https://opencollective.com/opensource" target="_blank" rel="noopener noreferrer">Open Source Collective (501(c)(6))</a></span>
+    </footer>
+  </div>
+
+  <script>
+    const TOOLS = {
+      claude: { name: "Claude Pro / Code", cost: 20, url: "https://claude.ai" },
+      gemini: { name: "Gemini / AI Studio", cost: 20, url: "https://aistudio.google.com" },
+      perplexity: { name: "Perplexity", cost: 20, url: "https://www.perplexity.ai" },
+      obsidian: { name: "Obsidian (Local MD)", cost: 0, url: "https://obsidian.md" },
+      git_cli: { name: "Git + Python CLI", cost: 0, url: "https://git-scm.com" },
+      excalidraw: { name: "Excalidraw / SVG", cost: 0, url: "https://excalidraw.com" }
+    };
+
+    const WORKFLOWS = [
+      {
+        id: "content_repurpose_engine",
+        cat: "AI for Content Creation",
+        title: "Research-to-Multi-Format Content Engine",
+        summary: "Turn one technical note into a cited X thread, 900-word article, and diagram script while preserving your authentic voice.",
+        baseHrs: 8.0, aiHrs: 2.2,
+        tools: ["perplexity", "claude", "excalidraw"],
+        steps: [
+          { stage: "1. Evidence Gathering", tool: "Perplexity", io: "Topic + 3 primary links -> Cited fact sheet", check: "Verify stats against primary on-chain sources." },
+          { stage: "2. Voice-Matched Drafting", tool: "Claude Pro / Code", io: "Fact sheet + 2 past samples -> X thread + article", check: "Remove hype words; inject 1 personal screenshot." },
+          { stage: "3. Visual Packaging", tool: "Excalidraw / SVG", io: "Mental model bullets -> Mobile-ready visual", check: "Check readability at 375px width." }
+        ],
+        prompt: `<role>You are my technical editor for {audience}.</role>\n<context>Topic: {topic}. Source facts:\n{facts}\nVoice sample:\n{voice_sample}</context>\n<constraints>\n- No hype adjectives (revolutionary, game-changing, unlock).\n- Every claim must map to a fact in <context>.\n- Max 260 characters per X post.\n</constraints>\n<output_format>Return JSON with keys: hook, thread_posts[], key_takeaway, diagram_prompt.</output_format>\n<verification>Before finalizing, list any unsupported claims and remove them.</verification>`,
+        pitfalls: [
+          "Publishing raw first-draft AI prose without personal examples or screenshots.",
+          "Omitting negative constraints, which triggers repetitive buzzwords.",
+          "Skipping source verification on protocol metrics."
+        ]
+      },
+      {
+        id: "solana_ship_sprint",
+        cat: "AI for Project Building",
+        title: "Spec-First Test-Driven Project Ship Loop",
+        summary: "Ship working prototypes, CLI tools, and bounty deliverables 3x faster with spec-first prompting and unit-test verification.",
+        baseHrs: 15.0, aiHrs: 5.0,
+        tools: ["claude", "git_cli"],
+        steps: [
+          { stage: "1. One-Page Spec", tool: "Claude Pro / Code", io: "Problem statement -> Data model & edge-case table", check: "Approve interfaces before writing code." },
+          { stage: "2. Test-First Implementation", tool: "Git + Python CLI", io: "Approved spec -> Module + passing unittest suite", check: "Run tests locally and inspect error paths." },
+          { stage: "3. Red-Team & Docs", tool: "Claude Pro / Code", io: "Git diff -> Edge-case fixes + README quickstart", check: "Execute README commands from a clean shell." }
+        ],
+        prompt: `<role>You are a senior systems engineer building {project_name}.</role>\n<context>Target stack: {stack}. Core requirements:\n{requirements}</context>\n<constraints>\n- Zero unnecessary external dependencies.\n- Write unit tests covering happy paths and boundary errors.\n</constraints>\n<output_format>Provide: 1) Architecture table, 2) Implementation code, 3) Unit tests, 4) Run command.</output_format>\n<verification>Trace 3 adversarial inputs (empty, negative, malformed) and confirm safe handling.</verification>`,
+        pitfalls: [
+          "Prompting 'build the whole app' without locking data structures first.",
+          "Accepting AI code without running automated unit tests.",
+          "Letting context drift across 40+ turns instead of resetting with a clean spec."
+        ]
+      },
+      {
+        id: "deliberate_skill_accelerator",
+        cat: "AI for Personal Growth",
+        title: "Socratic Feynman Tutor & Decision Pre-Mortem",
+        summary: "Turn AI from a passive summary crutch into an active-recall coach and pre-mortem strategist.",
+        baseHrs: 6.0, aiHrs: 2.5,
+        tools: ["gemini", "obsidian"],
+        steps: [
+          { stage: "1. Active Recall Interrogation", tool: "Gemini / AI Studio", io: "Paper PDF + your 5-line attempt -> Socratic questions", check: "Answer in your own words without copy-pasting." },
+          { stage: "2. Decision Pre-Mortem", tool: "Gemini / AI Studio", io: "Decision memo -> Top 5 failure modes + experiment", check: "Assign concrete kill-criteria and dates." },
+          { stage: "3. Evergreen Note Capture", tool: "Obsidian (Local MD)", io: "Distilled mental models -> Atomic Markdown note", check: "Review weekly during Sunday planning." }
+        ],
+        prompt: `<role>You are a strict Socratic mentor in {domain}.</role>\n<context>My current understanding of {concept}:\n{my_explanation}</context>\n<constraints>\n- Do NOT give the full textbook answer immediately.\n- Ask one sharp question at a time to probe weak assumptions.\n</constraints>\n<output_format>1) Diagnosis (2 sentences), 2) Next Socratic question, 3) Hint if stuck.</output_format>\n<verification>Confirm your question tests causal reasoning, not trivia.</verification>`,
+        pitfalls: [
+          "Using AI to passively summarize books, creating an illusion of mastery.",
+          "Asking validating questions ('Is my idea good?') instead of pre-mortem prompts.",
+          "Leaving lessons trapped in chat logs instead of a local Markdown vault."
+        ]
+      },
+      {
+        id: "local_first_agent_hub",
+        cat: "AI Tools & Setups",
+        title: "Connected Local-First AI Hub (Vault + CLI)",
+        summary: "Connect Obsidian Markdown notes, Git-versioned prompts, and CLI scripts so every session starts with high-signal context.",
+        baseHrs: 5.0, aiHrs: 1.4,
+        tools: ["obsidian", "git_cli", "claude"],
+        steps: [
+          { stage: "1. Context Pack Assembly", tool: "Obsidian (Local MD)", io: "Project notes + style guide -> Clean <4k token bundle", check: "Prune stale notes to prevent context rot." },
+          { stage: "2. Parameterized Prompt Run", tool: "Git + Python CLI", io: "Versioned template + vars -> Auditable prompt payload", check: "Version-control prompt edits like code." },
+          { stage: "3. Structured Output Ingestion", tool: "Claude Pro / Code", io: "Context + payload -> Validated JSON/MD saved to vault", check: "Diff output against previous run." }
+        ],
+        prompt: `<role>You are an operations integrator working inside my local workspace.</role>\n<context>Workspace manifest:\n{manifest}\nCurrent goal: {goal}</context>\n<constraints>\n- Output strictly valid Markdown or JSON with deterministic headings.\n- Reference only files listed in <context>.\n</constraints>\n<output_format>Structured Markdown: Summary, Actions, Updated Artifacts.</output_format>\n<verification>Check that every file path referenced exists in the manifest.</verification>`,
+        pitfalls: [
+          "Paying for 6 overlapping AI wrappers when 2 core models + Markdown suffice.",
+          "Dumping 50k tokens of uncurated notes into every prompt.",
+          "Not versioning prompts, making quality regressions impossible to debug."
+        ]
+      },
+      {
+        id: "context_engineering_guardrails",
+        cat: "AI Strategies & Tips",
+        title: "Context Engineering & Verification Protocol",
+        summary: "Cut hallucinations and generic fluff using XML-delimited context, negative constraints, and two-pass adversarial audits.",
+        baseHrs: 4.5, aiHrs: 1.5,
+        tools: ["claude", "gemini"],
+        steps: [
+          { stage: "1. Contract Framing", tool: "Claude Pro / Code", io: "Raw task idea -> XML prompt with schema & bans", check: "Confirm success criteria are objectively verifiable." },
+          { stage: "2. Two-Pass Adversarial Audit", tool: "Gemini / AI Studio", io: "Draft + rubric -> Severity-ranked critique & fix", check: "Compare pass 1 vs pass 2 diff." }
+        ],
+        prompt: `<role>You are an adversarial reviewer auditing {artifact_type}.</role>\n<context>Draft:\n{draft}\nRubric:\n{rubric}</context>\n<constraints>\n- Quote exact failing lines before suggesting fixes.\n- Prioritize factual errors and edge cases over cosmetic wording.\n</constraints>\n<output_format>Markdown table: Issue | Severity (P0-P2) | Exact Fix.</output_format>\n<verification>Verify every P0 issue has a concrete, copy-pasteable fix.</verification>`,
+        pitfalls: [
+          "Treating prompting as magic phrases instead of input/output contracts.",
+          "Asking 'are you sure?' without giving a concrete grading rubric.",
+          "Mixing brainstorming and strict formatting in one overloaded step."
+        ]
+      },
+      {
+        id: "autonomous_micro_agents",
+        cat: "What's Next",
+        title: "Parallel Specialist Micro-Agents & Scout",
+        summary: "Coordinate lightweight Researcher, Builder, and Red-Teamer micro-agents via inspectable local JSON artifacts.",
+        baseHrs: 7.0, aiHrs: 1.8,
+        tools: ["gemini", "perplexity", "git_cli"],
+        steps: [
+          { stage: "1. Parallel Discovery Fan-Out", tool: "Perplexity", io: "3 research questions -> 3 structured JSON briefs", check: "Review source diversity and recency." },
+          { stage: "2. Synthesis & Spec Generation", tool: "Gemini / AI Studio", io: "Combined JSON briefs -> Ranked opportunity matrix", check: "Select top 1 bet to execute this week." },
+          { stage: "3. Automated Verification Gate", tool: "Git + Python CLI", io: "Generated artifacts -> Schema + unittest pass badge", check: "Approve final PR or publication." }
+        ],
+        prompt: `<role>You are a specialist scout agent investigating {domain}.</role>\n<context>Scope: {scope}. Horizon: {horizon}.</context>\n<constraints>\n- Separate verified facts from hypotheses.\n- Include primary source URLs and confidence levels.\n</constraints>\n<output_format>JSON object: findings[], contradictions[], next_experiments[].</output_format>\n<verification>Flag any finding with fewer than 2 independent sources as Low confidence.</verification>`,
+        pitfalls: [
+          "Granting write/spend permissions without deterministic verification gates.",
+          "Over-engineering 10-agent graphs when a 3-step script is faster.",
+          "Ignoring token cost observability on recurring loops."
+        ]
+      }
+    ];
+
+    const selected = new Set(WORKFLOWS.map(w => w.id));
+    let activeId = WORKFLOWS[0].id;
+
+    const rateSlider = document.getElementById("rateSlider");
+    const teamSlider = document.getElementById("teamSlider");
+
+    function renderList() {
+      const list = document.getElementById("wfList");
+      list.innerHTML = "";
+      WORKFLOWS.forEach(wf => {
+        const div = document.createElement("div");
+        div.className = "wf-item" + (wf.id === activeId ? " active" : "");
+        const saved = (wf.baseHrs - wf.aiHrs).toFixed(1);
+        div.innerHTML = `
+          <input class="wf-check" type="checkbox" ${selected.has(wf.id) ? "checked" : ""} aria-label="Include ${wf.title}" />
+          <div class="wf-meta">
+            <div class="wf-cat">${wf.cat}</div>
+            <div class="wf-title">${wf.title}</div>
+            <div class="wf-stats">${wf.baseHrs}h &rarr; ${wf.aiHrs}h/wk (saves <strong>${saved}h/wk</strong>)</div>
+          </div>
+        `;
+        const checkbox = div.querySelector("input");
+        checkbox.addEventListener("click", (e) => {
+          e.stopPropagation();
+          if (checkbox.checked) selected.add(wf.id);
+          else if (selected.size > 1) selected.delete(wf.id);
+          else checkbox.checked = true;
+          updateMetrics();
+        });
+        div.addEventListener("click", () => {
+          activeId = wf.id;
+          renderList();
+          renderInspector();
+        });
+        list.appendChild(div);
+      });
+    }
+
+    function updateMetrics() {
+      const rate = Number(rateSlider.value);
+      const team = Number(teamSlider.value);
+      document.getElementById("rateOut").textContent = `$${rate}/hr`;
+      document.getElementById("teamOut").textContent = `${team} ${team === 1 ? "builder" : "builders"}`;
+
+      const activeWfs = WORKFLOWS.filter(w => selected.has(w.id));
+      const baseHrs = activeWfs.reduce((a, w) => a + w.baseHrs, 0) * team;
+      const aiHrs = activeWfs.reduce((a, w) => a + w.aiHrs, 0) * team;
+      const savedWk = Math.max(0, baseHrs - aiHrs);
+      const savedYr = savedWk * 52;
+      const redPct = baseHrs > 0 ? (savedWk / baseHrs) * 100 : 0;
+
+      let grossCost = 0;
+      const uniqueTools = new Set();
+      activeWfs.forEach(w => {
+        w.tools.forEach(tKey => {
+          grossCost += TOOLS[tKey].cost * team;
+          uniqueTools.add(tKey);
+        });
+      });
+      let dedupCost = 0;
+      uniqueTools.forEach(tKey => { dedupCost += TOOLS[tKey].cost * team; });
+      const subSavings = Math.max(0, grossCost - dedupCost);
+
+      const monthlyVal = savedWk * (52 / 12) * rate;
+      const netAnnual = (monthlyVal - dedupCost) * 12;
+      const roi = dedupCost > 0 ? ((monthlyVal - dedupCost) / dedupCost) * 100 : 9999;
+
+      document.getElementById("kpiWeekly").textContent = `${savedWk.toFixed(1)} hrs`;
+      document.getElementById("kpiReduction").textContent = `${redPct.toFixed(1)}% faster execution`;
+      document.getElementById("kpiAnnual").textContent = `${Math.round(savedYr).toLocaleString()} hrs`;
+      document.getElementById("kpiWorkweeks").textContent = `${(savedYr / 40).toFixed(1)} full workweeks/yr`;
+      document.getElementById("kpiCost").textContent = `$${dedupCost}/mo`;
+      document.getElementById("kpiSubSave").textContent = `Saved $${subSavings}/mo via deduplication`;
+      document.getElementById("kpiNet").textContent = `$${Math.round(netAnnual).toLocaleString()}`;
+      document.getElementById("kpiRoi").textContent = `ROI: ${Math.round(roi).toLocaleString()}%`;
+
+      document.getElementById("manualHrsLabel").textContent = `${baseHrs.toFixed(1)} hrs/wk`;
+      document.getElementById("aiHrsLabel").textContent = `${aiHrs.toFixed(1)} hrs/wk`;
+      document.getElementById("aiBar").style.width = `${baseHrs > 0 ? Math.max(4, (aiHrs / baseHrs) * 100) : 0}%`;
+    }
+
+    function renderInspector() {
+      const wf = WORKFLOWS.find(w => w.id === activeId);
+      document.getElementById("insCat").textContent = wf.cat;
+      document.getElementById("insTitle").textContent = wf.title;
+      document.getElementById("insSummary").textContent = wf.summary;
+
+      const toolsEl = document.getElementById("insTools");
+      toolsEl.innerHTML = wf.tools.map(k => {
+        const t = TOOLS[k];
+        const price = t.cost === 0 ? "Free" : `$${t.cost}/mo`;
+        return `<a class="tool-pill" href="${t.url}" target="_blank" rel="noopener noreferrer">${t.name} &middot; ${price}</a>`;
+      }).join("");
+
+      const stepsEl = document.getElementById("insSteps");
+      stepsEl.innerHTML = wf.steps.map(s => `
+        <div class="step">
+          <div class="step-top"><span>${s.stage}</span><span class="step-tool">${s.tool}</span></div>
+          <div class="step-io">${s.io}</div>
+          <div class="step-check">Human checkpoint: ${s.check}</div>
+        </div>
+      `).join("");
+
+      document.getElementById("insPrompt").textContent = wf.prompt;
+      document.getElementById("insPitfalls").innerHTML = wf.pitfalls.map(p => `<li>${p}</li>`).join("");
+    }
+
+    document.getElementById("copyPromptBtn").addEventListener("click", () => {
+      const wf = WORKFLOWS.find(w => w.id === activeId);
+      const btn = document.getElementById("copyPromptBtn");
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(wf.prompt).catch(() => {});
+      }
+      btn.textContent = "Copied!";
+      setTimeout(() => { btn.textContent = "Copy Prompt Template"; }, 1400);
+    });
+
+    function lintPrompt(text) {
+      const lower = text.toLowerCase();
+      const words = (text.trim().match(/\b\w+\b/g) || []).length;
+      const checks = [
+        { name: "Role / Persona", max: 15, pass: /(<role>|you are\b|act as\b|as a\b|mentor|editor|engineer|reviewer)/.test(lower), tip: "Add a specialist role (e.g. 'You are a Solana technical editor')." },
+        { name: "Context & Audience", max: 20, pass: /(<context>|context:|audience|goal:|requirements|source)/.test(lower) || words >= 35, tip: "Supply concrete context, audience, or source facts." },
+        { name: "Explicit Constraints", max: 20, pass: /(<constraints>|do not\b|don't\b|never\b|avoid\b|must\b|max\b|no hype)/.test(lower), tip: "Add 2-3 negative constraints (length limits, banned buzzwords)." },
+        { name: "Output Schema", max: 20, pass: /(<output_format>|json|markdown|table|bullet|numbered|keys:|sections:)/.test(lower), tip: "Specify exact output structure (JSON keys, table, or sections)." },
+        { name: "Verification Gate", max: 15, pass: /(<verification>|verify|check\b|audit|critique|before finalizing|edge case|flag any)/.test(lower), tip: "Add a self-critique step before finalizing output." },
+        { name: "Structural Delimiters", max: 10, pass: /(<[a-z_]+>|```|###|\n-\s|\n\d+\.)/.test(text), tip: "Separate sections with XML tags or Markdown headings." }
+      ];
+      const score = checks.reduce((s, c) => s + (c.pass ? c.max : 0), 0);
+      const grade = score >= 90 ? "A+" : score >= 80 ? "A" : score >= 65 ? "B" : score >= 45 ? "C" : "D";
+      document.getElementById("lintBadge").textContent = `Score: ${score}/100 (Grade ${grade})`;
+      document.getElementById("lintResults").innerHTML = checks.map(c => `
+        <div class="crit ${c.pass ? "pass" : "fail"}">
+          <strong>${c.pass ? "PASS" : "IMPROVE"} &middot; ${c.name} (${c.pass ? c.max : 0}/${c.max})</strong>
+          <div style="color:var(--muted);margin-top:4px;">${c.pass ? "Solid engineering signal detected." : c.tip}</div>
+        </div>
+      `).join("");
+    }
+
+    const promptInput = document.getElementById("promptInput");
+    const WEAK_SAMPLE = "Write a Twitter thread about Solana DeFi and make it engaging.";
+    const STRONG_SAMPLE = WORKFLOWS[0].prompt;
+
+    document.getElementById("loadWeakBtn").addEventListener("click", () => {
+      promptInput.value = WEAK_SAMPLE;
+      lintPrompt(WEAK_SAMPLE);
+    });
+    document.getElementById("loadStrongBtn").addEventListener("click", () => {
+      promptInput.value = STRONG_SAMPLE;
+      lintPrompt(STRONG_SAMPLE);
+    });
+    promptInput.addEventListener("input", () => lintPrompt(promptInput.value));
+    rateSlider.addEventListener("input", updateMetrics);
+    teamSlider.addEventListener("input", updateMetrics);
+
+    renderList();
+    renderInspector();
+    updateMetrics();
+    promptInput.value = STRONG_SAMPLE;
+    lintPrompt(STRONG_SAMPLE);
+  </script>
+</body>
+</html>
