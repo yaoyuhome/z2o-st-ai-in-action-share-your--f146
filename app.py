@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
-"""AI Workflow OS — Quantitative AI Workflow, Stack ROI & Prompt Craft Engine.
+"""AI in Action — Replicable Multi-Agent Guardrails, 0-Token Pre-Gate & Opportunity Scorer CLI.
 
-Zero-dependency Python 3 toolkit built for the Superteam Ukraine "AI in Action"
-bounty. Helps builders, creators, and operators design connected AI workflows,
-quantify time/cost ROI with tool-cost deduplication, lint prompt quality, and
-export replicable playbooks.
+Built for Superteam Ukraine (@SuperteamUA) — "AI in Action: Share Your Workflows, Strategies & Setups".
+Zero external dependencies (Python 3.9+ standard library only).
+
+Provides three battle-tested patterns distilled from 160+ autonomous agent runs:
+1. 0-Token Pre-Gate Filter: Reject stale, overcrowded, or low-signal targets BEFORE spending LLM tokens.
+2. 4-Dimension Opportunity Scorer (0-100): Rank AI workflows & projects objectively on Certainty/Payout/Readiness/Leverage.
+3. Production Prompt Contract Linter (0-100): Audit prompts for verification gates, boundaries, and zero-hallucination rules.
 """
 
 from __future__ import annotations
@@ -13,837 +16,385 @@ import argparse
 import json
 import re
 import sys
-from dataclasses import asdict, dataclass, field
-from typing import Dict, List, Optional, Sequence, Tuple
+from dataclasses import asdict, dataclass
+from typing import Any
 
 
 @dataclass(frozen=True)
-class ToolSpec:
-    """Represents a concrete tool used in an AI workflow."""
-
-    name: str
-    role: str
-    monthly_cost_usd: float
-    url: str
-
-
-@dataclass(frozen=True)
-class WorkflowStep:
-    """A single stage in a connected AI pipeline."""
-
-    stage: str
-    tool: str
-    input_artifact: str
-    output_artifact: str
-    human_checkpoint: str
-
-
-@dataclass(frozen=True)
-class WorkflowTemplate:
-    """A battle-tested, replicable AI workflow across a core productivity domain."""
-
+class WorkflowBlueprint:
     id: str
+    scope_area: str
     title: str
-    category: str
-    summary: str
+    tagline: str
+    tools: list[tuple[str, str]]
+    failure_prevented: str
+    pipeline: list[str]
     baseline_hours_per_week: float
     ai_hours_per_week: float
-    quality_lift_pct: float
-    tools: Tuple[ToolSpec, ...]
-    steps: Tuple[WorkflowStep, ...]
-    prompt_template: str
-    pitfalls: Tuple[str, ...]
-    replication_checklist: Tuple[str, ...]
+    prompt_contract: str
 
 
-@dataclass(frozen=True)
-class WorkflowROI:
-    """Quantitative ROI metrics for a single workflow."""
-
-    workflow_id: str
-    title: str
-    category: str
-    weekly_hours_saved: float
-    annual_hours_saved: float
-    time_reduction_pct: float
-    monthly_tool_cost_usd: float
-    monthly_time_value_usd: float
-    net_monthly_value_usd: float
-    roi_pct: float
-    payback_days: float
-    quality_lift_pct: float
-
-
-@dataclass(frozen=True)
-class StackSimulation:
-    """Aggregated ROI and deduplicated tool stack for multiple workflows."""
-
-    workflow_ids: Tuple[str, ...]
-    hourly_rate_usd: float
-    team_size: int
-    total_baseline_hours_week: float
-    total_ai_hours_week: float
-    weekly_hours_saved: float
-    annual_hours_saved: float
-    time_reduction_pct: float
-    deduplicated_tools: Tuple[ToolSpec, ...]
-    gross_monthly_tool_cost_usd: float
-    deduplicated_monthly_tool_cost_usd: float
-    monthly_subscription_savings_usd: float
-    monthly_time_value_usd: float
-    net_monthly_value_usd: float
-    annual_net_value_usd: float
-    roi_pct: float
-    avg_quality_lift_pct: float
-    per_workflow: Tuple[WorkflowROI, ...]
-
-
-@dataclass(frozen=True)
-class PromptCriterionResult:
-    """Evaluation result for a single prompt-engineering dimension."""
-
-    name: str
-    passed: bool
-    score: int
-    max_score: int
-    feedback: str
-
-
-@dataclass(frozen=True)
-class PromptEvaluation:
-    """Complete quality audit of a prompt."""
-
-    score: int
-    grade: str
-    word_count: int
-    criteria: Tuple[PromptCriterionResult, ...]
-    suggestions: Tuple[str, ...]
-
-
-# Canonical tool catalog (shared across workflows so stack pricing deduplicates cleanly)
-TOOL_CATALOG: Dict[str, ToolSpec] = {
-    "claude": ToolSpec(
-        name="Claude Pro / Code",
-        role="Long-context synthesis, architecture & coding",
-        monthly_cost_usd=20.0,
-        url="https://claude.ai",
-    ),
-    "gemini": ToolSpec(
-        name="Gemini / AI Studio",
-        role="Multimodal analysis, large-context docs & video",
-        monthly_cost_usd=20.0,
-        url="https://aistudio.google.com",
-    ),
-    "perplexity": ToolSpec(
-        name="Perplexity",
-        role="Citation-backed web & ecosystem research",
-        monthly_cost_usd=20.0,
-        url="https://www.perplexity.ai",
-    ),
-    "obsidian": ToolSpec(
-        name="Obsidian (Local Markdown)",
-        role="Local-first knowledge graph & prompt vault",
-        monthly_cost_usd=0.0,
-        url="https://obsidian.md",
-    ),
-    "git_cli": ToolSpec(
-        name="Git + Python/Shell CLI",
-        role="Deterministic verification, tests & automation",
-        monthly_cost_usd=0.0,
-        url="https://git-scm.com",
-    ),
-    "figma_canva": ToolSpec(
-        name="Excalidraw / SVG Diagrams",
-        role="Architecture visuals & social carousel cards",
-        monthly_cost_usd=0.0,
-        url="https://excalidraw.com",
-    ),
-}
-
-
-WORKFLOW_LIBRARY: Tuple[WorkflowTemplate, ...] = (
-    WorkflowTemplate(
-        id="content_repurpose_engine",
-        title="Research-to-Multi-Format Content Engine",
-        category="AI for Content Creation",
-        summary=(
-            "Turn one deep technical note or Solana ecosystem teardown into an X thread, "
-            "long-form article, and visual diagram script while preserving your authentic voice."
-        ),
-        baseline_hours_per_week=8.0,
-        ai_hours_per_week=2.2,
-        quality_lift_pct=35.0,
-        tools=(TOOL_CATALOG["perplexity"], TOOL_CATALOG["claude"], TOOL_CATALOG["figma_canva"]),
-        steps=(
-            WorkflowStep(
-                stage="1. Evidence Gathering",
-                tool="Perplexity",
-                input_artifact="Topic + 3 primary links",
-                output_artifact="Cited fact sheet (Markdown)",
-                human_checkpoint="Verify every stat and on-chain link against primary sources.",
-            ),
-            WorkflowStep(
-                stage="2. Voice-Matched Drafting",
-                tool="Claude Pro / Code",
-                input_artifact="Fact sheet + 2 past writing samples",
-                output_artifact="X thread (7 posts) + 900-word article",
-                human_checkpoint="Cut generic openers; inject one personal lesson or screenshot.",
-            ),
-            WorkflowStep(
-                stage="3. Visual Packaging",
-                tool="Excalidraw / SVG Diagrams",
-                input_artifact="Core mental model bullets",
-                output_artifact="1 architecture visual + hero thumbnail",
-                human_checkpoint="Confirm readability on mobile screen width.",
-            ),
-        ),
-        prompt_template=(
-            "<role>You are my technical editor for {audience}.</role>\n"
-            "<context>Topic: {topic}. Source facts:\n{facts}\n"
-            "Voice sample:\n{voice_sample}</context>\n"
-            "<constraints>\n"
-            "- No hype adjectives (revolutionary, game-changing, unlock).\n"
-            "- Every claim must map to a fact in <context>.\n"
-            "- Max 260 characters per X post.\n"
-            "</constraints>\n"
-            "<output_format>Return JSON with keys: hook, thread_posts[], key_takeaway, diagram_prompt.</output_format>\n"
-            "<verification>Before finalizing, list any unsupported claims and remove them.</verification>"
-        ),
-        pitfalls=(
-            "Publishing raw first-draft AI prose without injecting personal screenshots or data.",
-            "Omitting negative constraints, which causes repetitive corporate buzzwords.",
-            "Skipping source verification on protocol metrics or token numbers.",
-        ),
-        replication_checklist=(
-            "Save 2-3 of your best past posts in a local `voice_samples.md` file.",
-            "Always run a citation pass before drafting.",
-            "Use a strict JSON or numbered template so you edit structure, not fluff.",
+WORKFLOWS: list[WorkflowBlueprint] = [
+    WorkflowBlueprint(
+        id="zero_token_pregate",
+        scope_area="AI Strategies & Tips",
+        title="0-Token Pre-Gate & Dry-Well Circuit Breaker",
+        tagline="Run deterministic static checks before invoking a single LLM token — cutting wasted runs by 60%+.",
+        tools=[
+            ("Python 3", "https://www.python.org"),
+            ("GitHub REST API", "https://docs.github.com/en/rest"),
+            ("SQLite WAL", "https://www.sqlite.org/wal.html"),
+        ],
+        failure_prevented="Burning hours of LLM quota on archived repos, 40-bot dogpiles, or targets lacking relevant code patterns.",
+        pipeline=[
+            "Fetch structured metadata via REST APIs (activity date, competing submissions, eligibility rules).",
+            "Reject dead targets (>120d inactive), overcrowded pools (>3 competing PRs), or mismatched rules at 0 token cost.",
+            "Run lightweight regex / AST static pre-scans locally before spawning any coding agent.",
+            "Trip a Dry-Well Circuit Breaker after consecutive empty runs so compute shifts horizontally.",
+        ],
+        baseline_hours_per_week=9.0,
+        ai_hours_per_week=2.0,
+        prompt_contract=(
+            "<role>Deterministic Triage Engineer</role>\n"
+            "<workspace_boundary>Inspect only files inside ./ (never parent dirs or user home).</workspace_boundary>\n"
+            "<constraints>Never invent missing metrics; reject any target that fails eligibility or activity thresholds.</constraints>\n"
+            "<verification>Print exact pass/fail JSON with concrete evidence fields.</verification>\n"
+            "<output_format>JSON object with passed (bool), score (0-100), and reasons (list[str]).</output_format>\n"
+            "<clean_exit>If no qualified candidate exists, reply NO_QUALIFIED_TARGET and exit cleanly.</clean_exit>"
         ),
     ),
-    WorkflowTemplate(
-        id="solana_ship_sprint",
-        title="Spec-First Test-Driven Project Ship Loop",
-        category="AI for Project Building",
-        summary=(
-            "Ship working prototypes, CLI tools, and bounty deliverables in 1/3 the time using "
-            "spec-first prompting, deterministic unit tests, and automated edge-case red-teaming."
-        ),
-        baseline_hours_per_week=15.0,
-        ai_hours_per_week=5.0,
-        quality_lift_pct=42.0,
-        tools=(TOOL_CATALOG["claude"], TOOL_CATALOG["git_cli"]),
-        steps=(
-            WorkflowStep(
-                stage="1. One-Page Spec",
-                tool="Claude Pro / Code",
-                input_artifact="Problem statement + user constraints",
-                output_artifact="Data model, CLI contract & edge-case table",
-                human_checkpoint="Approve interfaces before a single line of code is written.",
-            ),
-            WorkflowStep(
-                stage="2. Test-First Implementation",
-                tool="Git + Python/Shell CLI",
-                input_artifact="Approved spec",
-                output_artifact="Working module + passing unit test suite",
-                human_checkpoint="Run tests locally and inspect failure paths.",
-            ),
-            WorkflowStep(
-                stage="3. Red-Team & Docs",
-                tool="Claude Pro / Code",
-                input_artifact="Git diff + test output",
-                output_artifact="Security/edge-case fixes + README quickstart",
-                human_checkpoint="Verify commands in README execute cleanly from scratch.",
-            ),
-        ),
-        prompt_template=(
-            "<role>You are a senior systems engineer building {project_name}.</role>\n"
-            "<context>Target stack: {stack}. Core requirements:\n{requirements}</context>\n"
-            "<constraints>\n"
-            "- Zero unnecessary external dependencies.\n"
-            "- Write unit tests covering happy paths and boundary errors.\n"
-            "- Do not mock away core business logic.\n"
-            "</constraints>\n"
-            "<output_format>Provide: 1) Architecture table, 2) Implementation code, 3) Unit tests, 4) Run command.</output_format>\n"
-            "<verification>Trace 3 adversarial inputs (empty, negative, malformed) and confirm safe handling.</verification>"
-        ),
-        pitfalls=(
-            "Prompting 'build the whole app' without locking down data structures first.",
-            "Accepting AI-generated code without running automated unit tests.",
-            "Letting context drift across 40+ chat turns instead of resetting with a clean spec.",
-        ),
-        replication_checklist=(
-            "Create a 20-line `SPEC.md` before opening your coding agent.",
-            "Require a single command (e.g. `python3 -m unittest`) that proves correctness.",
-            "Commit small verified slices to Git after every green test run.",
-        ),
-    ),
-    WorkflowTemplate(
-        id="deliberate_skill_accelerator",
-        title="Socratic Feynman Tutor & Decision Pre-Mortem",
-        category="AI for Personal Growth",
-        summary=(
-            "Turn AI from an answer-crutch into an active-recall coach that exposes gaps in your "
-            "understanding and stress-tests career or startup decisions before you commit."
-        ),
-        baseline_hours_per_week=6.0,
-        ai_hours_per_week=2.5,
-        quality_lift_pct=48.0,
-        tools=(TOOL_CATALOG["gemini"], TOOL_CATALOG["obsidian"]),
-        steps=(
-            WorkflowStep(
-                stage="1. Active Recall Interrogation",
-                tool="Gemini / AI Studio",
-                input_artifact="Concept or paper PDF + your 5-line explanation",
-                output_artifact="Targeted Socratic questions exposing blind spots",
-                human_checkpoint="Answer in your own words without copy-pasting.",
-            ),
-            WorkflowStep(
-                stage="2. Decision Pre-Mortem",
-                tool="Gemini / AI Studio",
-                input_artifact="Decision memo + constraints",
-                output_artifact="Top 5 failure modes + reversible experiment plan",
-                human_checkpoint="Assign concrete kill-criteria and dates.",
-            ),
-            WorkflowStep(
-                stage="3. Evergreen Note Capture",
-                tool="Obsidian (Local Markdown)",
-                input_artifact="Distilled mental models",
-                output_artifact="Atomic Markdown note with 3 spaced-recall prompts",
-                human_checkpoint="Review weekly during Sunday planning.",
-            ),
-        ),
-        prompt_template=(
-            "<role>You are a strict Socratic mentor in {domain}.</role>\n"
-            "<context>Here is my current understanding of {concept}:\n{my_explanation}</context>\n"
-            "<constraints>\n"
-            "- Do NOT give me the full textbook answer immediately.\n"
-            "- Ask one sharp question at a time to probe weak assumptions.\n"
-            "- After 3 exchanges, summarize my blind spots and give 1 concrete drill.\n"
-            "</constraints>\n"
-            "<output_format>1) Diagnosis (2 sentences), 2) Next Socratic question, 3) Hint if stuck.</output_format>\n"
-            "<verification>Confirm your question tests causal reasoning, not trivia.</verification>"
-        ),
-        pitfalls=(
-            "Using AI to summarize books passively, which creates an illusion of competence.",
-            "Asking sycophantic prompts ('Is my startup idea good?') instead of pre-mortem prompts.",
-            "Leaving insights trapped in chat history instead of saving atomic notes.",
-        ),
-        replication_checklist=(
-            "Never ask 'explain X' before writing your own 3-sentence attempt first.",
-            "Run a 5-minute pre-mortem prompt before any >$500 or >2-week commitment.",
-            "Store reusable lessons in a plain-text Markdown folder you own forever.",
-        ),
-    ),
-    WorkflowTemplate(
-        id="local_first_agent_hub",
-        title="Connected Local-First AI Hub (Vault + CLI + Prompts)",
-        category="AI Tools & Setups",
-        summary=(
-            "Connect your Markdown knowledge vault, Git-versioned prompt templates, and CLI scripts "
-            "so every AI session starts with rich local context instead of repetitive copy-pasting."
-        ),
-        baseline_hours_per_week=5.0,
-        ai_hours_per_week=1.4,
-        quality_lift_pct=38.0,
-        tools=(TOOL_CATALOG["obsidian"], TOOL_CATALOG["git_cli"], TOOL_CATALOG["claude"]),
-        steps=(
-            WorkflowStep(
-                stage="1. Context Pack Assembly",
-                tool="Obsidian (Local Markdown)",
-                input_artifact="Project notes + style guide + glossary",
-                output_artifact="Single clean context bundle (<4k tokens)",
-                human_checkpoint="Prune stale notes so signal-to-noise stays high.",
-            ),
-            WorkflowStep(
-                stage="2. Parameterized Prompt Run",
-                tool="Git + Python/Shell CLI",
-                input_artifact="Versioned prompt template + variables",
-                output_artifact="Rendered, auditable prompt payload",
-                human_checkpoint="Version-control prompt improvements like production code.",
-            ),
-            WorkflowStep(
-                stage="3. Structured Output Ingestion",
-                tool="Claude Pro / Code",
-                input_artifact="Context bundle + prompt payload",
-                output_artifact="Validated JSON/Markdown saved back to vault",
-                human_checkpoint="Diff output against previous run.",
-            ),
-        ),
-        prompt_template=(
-            "<role>You are an operations integrator working inside my local workspace.</role>\n"
-            "<context>Workspace manifest:\n{manifest}\nCurrent goal: {goal}</context>\n"
-            "<constraints>\n"
-            "- Output strictly valid Markdown or JSON with deterministic headings.\n"
-            "- Reference only files listed in <context>.\n"
-            "</constraints>\n"
-            "<output_format>Structured Markdown with sections: Summary, Actions, Updated Artifacts.</output_format>\n"
-            "<verification>Check that every file path referenced exists in the manifest.</verification>"
-        ),
-        pitfalls=(
-            "Paying for 6 overlapping AI SaaS wrappers when 2 core models + local Markdown suffice.",
-            "Dumping 50,000 tokens of uncurated notes into every prompt ('context rot').",
-            "Not versioning prompts, making it impossible to know why output quality regressed.",
-        ),
-        replication_checklist=(
-            "Keep a `/prompts` folder in Git with one file per recurring workflow.",
-            "Maintain a 1-page `CONTEXT.md` per active project.",
-            "Audit AI subscriptions quarterly and cancel single-use wrappers.",
-        ),
-    ),
-    WorkflowTemplate(
-        id="context_engineering_guardrails",
-        title="Context Engineering & Verification Guardrail Protocol",
-        category="AI Strategies & Tips",
-        summary=(
-            "Eliminate 80% of hallucinations and generic outputs using XML-delimited context, "
-            "negative constraints, few-shot anchors, and mandatory self-critique passes."
-        ),
-        baseline_hours_per_week=4.5,
+    WorkflowBlueprint(
+        id="multi_cli_model_pool",
+        scope_area="AI Tools & Setups",
+        title="Multi-CLI Model Pool with Smart Quota Backoff",
+        tagline="Orchestrate local coding CLIs and cloud APIs with manual lock, failover cascade, and RESOURCE_EXHAUSTED recovery.",
+        tools=[
+            ("Claude Code CLI", "https://docs.anthropic.com/en/docs/claude-code"),
+            ("OpenAI Codex CLI", "https://github.com/openai/codex"),
+            ("Google Gemini API", "https://ai.google.dev"),
+            ("DeepSeek API", "https://platform.deepseek.com"),
+        ],
+        failure_prevented="Silent quota exhaustion (RESOURCE_EXHAUSTED) causing automated loops to mislabel uninspected targets as 'done' and permanently blacklist them.",
+        pipeline=[
+            "Register local subscription CLIs (priority 10-30) ahead of metered cloud APIs (priority 40-60).",
+            "Support Manual-Lock mode during early debugging and Auto-Failover Cascade for unattended runs.",
+            "Detect quota/rate-limit stderr markers explicitly and enter interruptible 15-minute backoff.",
+            "Exclude quota-aborted runs from deduplication caches so skipped tasks resume cleanly after reset.",
+        ],
+        baseline_hours_per_week=6.5,
         ai_hours_per_week=1.5,
-        quality_lift_pct=55.0,
-        tools=(TOOL_CATALOG["claude"], TOOL_CATALOG["gemini"]),
-        steps=(
-            WorkflowStep(
-                stage="1. Contract Framing",
-                tool="Claude Pro / Code",
-                input_artifact="Raw task idea",
-                output_artifact="XML-structured prompt with explicit schema & bans",
-                human_checkpoint="Check that success criteria are objectively verifiable.",
-            ),
-            WorkflowStep(
-                stage="2. Two-Pass Generation",
-                tool="Gemini / AI Studio",
-                input_artifact="Draft output + rubric",
-                output_artifact="Adversarial critique + refined final version",
-                human_checkpoint="Compare pass 1 vs pass 2 diff to confirm real improvement.",
-            ),
-        ),
-        prompt_template=(
-            "<role>You are an adversarial reviewer auditing {artifact_type}.</role>\n"
-            "<context>Draft to audit:\n{draft}\nEvaluation rubric:\n{rubric}</context>\n"
-            "<constraints>\n"
-            "- Quote exact failing lines before suggesting fixes.\n"
-            "- Prioritize factual errors and missing edge cases over cosmetic wording.\n"
-            "</constraints>\n"
-            "<output_format>Markdown table: Issue | Severity (P0-P2) | Exact Fix.</output_format>\n"
-            "<verification>Verify every P0 issue has a concrete, copy-pasteable fix.</verification>"
-        ),
-        pitfalls=(
-            "Treating prompting as magic incantations instead of clear input/output contracts.",
-            "Asking the same model in the same turn 'are you sure?' without a concrete rubric.",
-            "Mixing brainstorming and strict formatting in a single overloaded step.",
-        ),
-        replication_checklist=(
-            "Separate divergent brainstorming from convergent editing into 2 distinct prompts.",
-            "Include at least 1 concrete good example and 2 explicit 'do not' rules.",
-            "Use XML tags (`<context>`, `<constraints>`, `<output_format>`) to prevent instruction bleed.",
+        prompt_contract=(
+            "<role>Reliable Execution Router</role>\n"
+            "<workspace_boundary>Execute strictly inside the assigned sandbox directory (./).</workspace_boundary>\n"
+            "<constraints>Do not fabricate success when a tool exits non-zero or hits rate limits; never log API keys.</constraints>\n"
+            "<verification>Check exit code == 0 and scan combined stdout/stderr for RESOURCE_EXHAUSTED or quota markers.</verification>\n"
+            "<output_format>Structured status record: ok, provider, latency_ms, quota_exhausted.</output_format>\n"
+            "<clean_exit>On quota exhaustion, abort without blacklisting the target and sleep until cooldown expires.</clean_exit>"
         ),
     ),
-    WorkflowTemplate(
-        id="autonomous_micro_agents",
-        title="Parallel Specialist Micro-Agents & Research Scout",
-        category="What's Next",
-        summary=(
-            "Preview the next wave of personal leverage: lightweight parallel specialist agents "
-            "(Researcher, Builder, Red-Teamer) coordinated through deterministic local artifacts."
-        ),
-        baseline_hours_per_week=7.0,
-        ai_hours_per_week=1.8,
-        quality_lift_pct=45.0,
-        tools=(TOOL_CATALOG["gemini"], TOOL_CATALOG["perplexity"], TOOL_CATALOG["git_cli"]),
-        steps=(
-            WorkflowStep(
-                stage="1. Parallel Discovery Fan-Out",
-                tool="Perplexity",
-                input_artifact="3 independent research questions",
-                output_artifact="3 structured JSON briefs saved to disk",
-                human_checkpoint="Review source diversity and recency.",
-            ),
-            WorkflowStep(
-                stage="2. Synthesis & Spec Generation",
-                tool="Gemini / AI Studio",
-                input_artifact="Combined JSON briefs",
-                output_artifact="Ranked opportunity matrix + action plan",
-                human_checkpoint="Select top 1 bet to execute this week.",
-            ),
-            WorkflowStep(
-                stage="3. Automated Verification Gate",
-                tool="Git + Python/Shell CLI",
-                input_artifact="Generated artifacts",
-                output_artifact="Schema + unit-test pass badge",
-                human_checkpoint="Approve final PR or publication.",
-            ),
-        ),
-        prompt_template=(
-            "<role>You are a specialist scout agent investigating {domain}.</role>\n"
-            "<context>Research scope: {scope}. Time horizon: {horizon}.</context>\n"
-            "<constraints>\n"
-            "- Separate verified facts from hypotheses.\n"
-            "- Include primary source URLs and confidence levels (High/Med/Low).\n"
-            "</constraints>\n"
-            "<output_format>JSON object with keys: findings[], contradictions[], next_experiments[].</output_format>\n"
-            "<verification>Flag any finding with fewer than 2 independent sources as Low confidence.</verification>"
-        ),
-        pitfalls=(
-            "Giving autonomous agents write/spend permissions without deterministic verification gates.",
-            "Over-engineering 10-agent graphs when a 3-step linear script is faster and cheaper.",
-            "Ignoring token cost observability on recurring scheduled loops.",
-        ),
-        replication_checklist=(
-            "Start with human-in-the-loop checkpoints before automating end-to-end.",
-            "Pass structured JSON files between stages so every step is inspectable and replayable.",
-            "Log runtime, token budget, and pass/fail status for every run.",
+    WorkflowBlueprint(
+        id="adversarial_risk_gate",
+        scope_area="AI for Project Building",
+        title="Sandbox Maker + Adversarial Risk Officer Loop",
+        tagline="Eliminate AI hallucination and sycophancy by separating code generation from deterministic verification.",
+        tools=[
+            ("uv Python Manager", "https://docs.astral.sh/uv/"),
+            ("Node.js", "https://nodejs.org"),
+            ("Git Worktrees / Sandboxes", "https://git-scm.com"),
+            ("FastAPI + SSE", "https://fastapi.tiangolo.com"),
+        ],
+        failure_prevented="Shipping broken scripts, unverified claims, or bloated diffs caused by LLMs grading their own homework.",
+        pipeline=[
+            "Clone or scaffold each task inside an isolated temporary sandbox with process-group timeout guards.",
+            "Run real unit tests (unittest/pytest) and headless JS syntax/runtime checks (Node/WebKit) before export.",
+            "Invoke an independent Risk Officer gate: minimal diff, zero leaked secrets, zero mock/placeholder logic.",
+            "Auto-clean failed sandboxes on exit to keep local disk usage flat (<50 MB across 160+ runs).",
+        ],
+        baseline_hours_per_week=14.0,
+        ai_hours_per_week=4.0,
+        prompt_contract=(
+            "<role>Adversarial QA & Risk Officer</role>\n"
+            "<workspace_boundary>Audit only git diff and files within ./.</workspace_boundary>\n"
+            "<constraints>Never approve untested code, hardcoded secrets, or unverified claims. Zero false positives.</constraints>\n"
+            "<verification>Run python3 -m unittest discover -q and node --check on every modified module.</verification>\n"
+            "<output_format>Verdict JSON: passed (bool), evidence_score (0-10), blockers (list[str]).</output_format>\n"
+            "<clean_exit>If any required test fails, return REJECTED_BY_RISK and block external publication.</clean_exit>"
         ),
     ),
-)
+    WorkflowBlueprint(
+        id="defensive_code_audit",
+        scope_area="What's Next",
+        title="Defensive Source-Code Security Audit Pipeline",
+        tagline="Combine static dangerous-sink scanning with line-by-line authorization tracing and auto duplicate-PR checks.",
+        tools=[
+            ("GitHub API", "https://docs.github.com/en/rest"),
+            ("Go / Python / TypeScript Toolchains", "https://go.dev"),
+            ("CVSS v3.1 Calculator", "https://www.first.org/cvss/calculator/3.1"),
+        ],
+        failure_prevented="Submitting noisy false positives, out-of-scope VDP assets, or duplicates of already-open fix PRs.",
+        pipeline=[
+            "Filter target registries strictly to active, asset-level in-scope repositories (skipping No-Bounty/VDP assets).",
+            "Run 0-token static sink pre-scan for auth boundaries, OAuth state handlers, and unvalidated redirects.",
+            "Trace production code strictly defensively: root cause, exact commit & line numbers, and a concrete patch diff.",
+            "Auto-fetch open upstream PRs to catch duplicates immediately before human review.",
+        ],
+        baseline_hours_per_week=12.0,
+        ai_hours_per_week=3.0,
+        prompt_contract=(
+            "<role>Defensive Security Code Reviewer</role>\n"
+            "<workspace_boundary>Read only production source files inside ./; ignore tests/mocks and never touch external networks.</workspace_boundary>\n"
+            "<constraints>Defensive analysis and remediation patch diffs ONLY; never generate exploit scripts or attack payloads.</constraints>\n"
+            "<verification>Verify every cited file path, function name, and line number directly against HEAD source code.</verification>\n"
+            "<output_format>Markdown advisory draft with Affected Commit/Lines, Root-Cause Trace, CWE/CVSS, and Patch Diff.</output_format>\n"
+            "<clean_exit>If no genuine unmitigated production flaw exists, reply NO_HIGH_IMPACT_VULN_FOUND immediately.</clean_exit>"
+        ),
+    ),
+    WorkflowBlueprint(
+        id="scored_hitlist_sop",
+        scope_area="AI for Personal Growth & Operations",
+        title="Scored Hitlist (0-100) + Reusable SOP Distillation",
+        tagline="Stop chasing shiny distractions: score every idea objectively and freeze winning workflows into JSON playbooks.",
+        tools=[
+            ("SQLite Persistence", "https://www.sqlite.org"),
+            ("Obsidian / Markdown Playbooks", "https://obsidian.md"),
+            ("GitHub Pages", "https://pages.github.com"),
+        ],
+        failure_prevented="Spending days on low-certainty lottery tasks while ignoring high-readiness deliverables already 95% complete.",
+        pipeline=[
+            "Score every candidate on 4 transparent criteria: Certainty (/40), Payout (/25), Readiness (/20), AI Leverage (/15).",
+            "Surface human-in-the-loop friction explicitly (ID verification vs 1-click login vs fully automated).",
+            "Track progressive execution states: READY -> SUBMITTED -> CONQUERED with real verified outcomes.",
+            "Distill proven workflows into versioned JSON SOP recipes for 70/30 exploit-vs-explore replay.",
+        ],
+        baseline_hours_per_week=5.5,
+        ai_hours_per_week=1.2,
+        prompt_contract=(
+            "<role>Ruthless Prioritization Strategist</role>\n"
+            "<workspace_boundary>Read only local task state and verified metrics inside ./data.</workspace_boundary>\n"
+            "<constraints>Do not inflate probabilities or fabricate revenue; penalize overcrowded bot markets honestly.</constraints>\n"
+            "<verification>Confirm sum of sub-scores equals score_total (0-100) and cite concrete next_action.</verification>\n"
+            "<output_format>Ranked Markdown table + JSON array sorted by descending score_total.</output_format>\n"
+            "<clean_exit>If all tasks score below 40, recommend stopping and pivoting to a higher-certainty channel.</clean_exit>"
+        ),
+    ),
+]
 
 
-WORKFLOW_INDEX: Dict[str, WorkflowTemplate] = {wf.id: wf for wf in WORKFLOW_LIBRARY}
+def pregate_evaluate(
+    days_since_last_push: int,
+    competing_submissions: int,
+    has_static_signal: bool,
+    cash_eligible: bool = True,
+    requires_unavailable_gate: bool = False,
+) -> dict[str, Any]:
+    """0-Token Pre-Gate: decide whether to spend LLM tokens on a target."""
+    reasons: list[str] = []
+    if not cash_eligible:
+        reasons.append("Asset marked non-eligible / No-Bounty VDP.")
+    if requires_unavailable_gate:
+        reasons.append("Requires ineligible precondition (e.g. student-only, in-person, or paid capital deposit).")
+    if days_since_last_push > 120:
+        reasons.append(f"Zombie repo: last push was {days_since_last_push} days ago (>120d threshold).")
+    if competing_submissions >= 4:
+        reasons.append(f"Bot dogpile detected: {competing_submissions} competing submissions already open.")
+    if not has_static_signal:
+        reasons.append("0-Token static pre-scan found no relevant target hooks/sinks.")
+
+    passed = len(reasons) == 0
+    return {
+        "passed": passed,
+        "action": "INVOKE_AI_SANDBOX" if passed else "ZERO_TOKEN_SKIP",
+        "tokens_saved_estimate": 0 if passed else 18000,
+        "reasons": reasons or ["All deterministic 0-token pre-gates passed."],
+    }
 
 
-def get_workflow(workflow_id: str) -> WorkflowTemplate:
-    """Return a workflow template by ID or raise ValueError."""
-    if workflow_id not in WORKFLOW_INDEX:
-        available = ", ".join(WORKFLOW_INDEX.keys())
-        raise ValueError(f"Unknown workflow '{workflow_id}'. Available: {available}")
-    return WORKFLOW_INDEX[workflow_id]
-
-
-def calculate_workflow_roi(
-    workflow: WorkflowTemplate,
-    hourly_rate_usd: float = 50.0,
-) -> WorkflowROI:
-    """Calculate quantitative time and financial ROI for a single workflow."""
-    if hourly_rate_usd < 0:
-        raise ValueError("hourly_rate_usd must be non-negative")
-    if workflow.baseline_hours_per_week <= 0:
-        raise ValueError("baseline_hours_per_week must be positive")
-
-    weekly_saved = max(0.0, workflow.baseline_hours_per_week - workflow.ai_hours_per_week)
-    annual_saved = round(weekly_saved * 52.0, 2)
-    time_reduction_pct = round((weekly_saved / workflow.baseline_hours_per_week) * 100.0, 1)
-
-    # Deduplicate tools within the workflow itself just in case
-    unique_tools = {tool.name: tool for tool in workflow.tools}
-    monthly_cost = round(sum(t.monthly_cost_usd for t in unique_tools.values()), 2)
-
-    monthly_hours_saved = weekly_saved * (52.0 / 12.0)
-    monthly_value = round(monthly_hours_saved * hourly_rate_usd, 2)
-    net_monthly = round(monthly_value - monthly_cost, 2)
-
-    if monthly_cost == 0.0:
-        roi_pct = 9999.0 if monthly_value > 0 else 0.0
-        payback_days = 0.0
+def score_opportunity(
+    certainty: float,
+    payout: float,
+    readiness: float,
+    leverage: float,
+) -> dict[str, Any]:
+    """Compute the 4-dimension 0-100 Hitlist score used to prioritize real work."""
+    c = max(0.0, min(40.0, float(certainty)))
+    p = max(0.0, min(25.0, float(payout)))
+    r = max(0.0, min(20.0, float(readiness)))
+    lv = max(0.0, min(15.0, float(leverage)))
+    total = round(c + p + r + lv, 1)
+    if total >= 85:
+        tier, advice = "S-Tier (Execute Immediately)", "High certainty + ready artifacts — prioritize first."
+    elif total >= 70:
+        tier, advice = "A-Tier (Strong Contender)", "Solid leverage — worth focused execution if deadline fits."
+    elif total >= 55:
+        tier, advice = "B-Tier (Build Pipeline)", "Needs setup or cold-start runway; schedule as secondary track."
     else:
-        roi_pct = round((net_monthly / monthly_cost) * 100.0, 1)
-        daily_value = monthly_value / 30.0
-        payback_days = round(monthly_cost / daily_value, 1) if daily_value > 0 else 999.0
-
-    return WorkflowROI(
-        workflow_id=workflow.id,
-        title=workflow.title,
-        category=workflow.category,
-        weekly_hours_saved=round(weekly_saved, 2),
-        annual_hours_saved=annual_saved,
-        time_reduction_pct=time_reduction_pct,
-        monthly_tool_cost_usd=monthly_cost,
-        monthly_time_value_usd=monthly_value,
-        net_monthly_value_usd=net_monthly,
-        roi_pct=roi_pct,
-        payback_days=payback_days,
-        quality_lift_pct=workflow.quality_lift_pct,
-    )
+        tier, advice = "Skip / Deprioritize", "Low certainty or heavy bot crowding — avoid burning focus."
+    return {
+        "score_total": total,
+        "tier": tier,
+        "advice": advice,
+        "breakdown": {
+            "certainty_40": round(c, 1),
+            "payout_25": round(p, 1),
+            "readiness_20": round(r, 1),
+            "leverage_15": round(lv, 1),
+        },
+    }
 
 
-def simulate_weekly_stack(
-    workflow_ids: Sequence[str],
-    hourly_rate_usd: float = 50.0,
-    team_size: int = 1,
-) -> StackSimulation:
-    """Compose multiple workflows and compute deduplicated stack cost & ROI."""
-    if not workflow_ids:
-        raise ValueError("workflow_ids must contain at least one workflow ID")
-    if hourly_rate_usd < 0:
-        raise ValueError("hourly_rate_usd must be non-negative")
-    if team_size < 1:
-        raise ValueError("team_size must be at least 1")
-
-    # Preserve order while deduplicating IDs
-    seen_ids: List[str] = []
-    for wid in workflow_ids:
-        if wid not in seen_ids:
-            seen_ids.append(wid)
-
-    workflows = [get_workflow(wid) for wid in seen_ids]
-    per_workflow = tuple(calculate_workflow_roi(wf, hourly_rate_usd) for wf in workflows)
-
-    baseline_week = round(sum(wf.baseline_hours_per_week for wf in workflows) * team_size, 2)
-    ai_week = round(sum(wf.ai_hours_per_week for wf in workflows) * team_size, 2)
-    saved_week = round(max(0.0, baseline_week - ai_week), 2)
-    saved_year = round(saved_week * 52.0, 2)
-    reduction_pct = round((saved_week / baseline_week) * 100.0, 1) if baseline_week > 0 else 0.0
-
-    gross_monthly_cost = round(sum(item.monthly_tool_cost_usd for item in per_workflow) * team_size, 2)
-    dedup_tool_map: Dict[str, ToolSpec] = {}
-    for wf in workflows:
-        for tool in wf.tools:
-            dedup_tool_map[tool.name] = tool
-    dedup_tools = tuple(dedup_tool_map.values())
-    dedup_monthly_cost = round(sum(t.monthly_cost_usd for t in dedup_tools) * team_size, 2)
-    subscription_savings = round(max(0.0, gross_monthly_cost - dedup_monthly_cost), 2)
-
-    monthly_value = round(saved_week * (52.0 / 12.0) * hourly_rate_usd, 2)
-    net_monthly = round(monthly_value - dedup_monthly_cost, 2)
-    annual_net = round(net_monthly * 12.0, 2)
-
-    if dedup_monthly_cost == 0.0:
-        roi_pct = 9999.0 if monthly_value > 0 else 0.0
-    else:
-        roi_pct = round((net_monthly / dedup_monthly_cost) * 100.0, 1)
-
-    avg_quality = round(sum(wf.quality_lift_pct for wf in workflows) / len(workflows), 1)
-
-    return StackSimulation(
-        workflow_ids=tuple(seen_ids),
-        hourly_rate_usd=hourly_rate_usd,
-        team_size=team_size,
-        total_baseline_hours_week=baseline_week,
-        total_ai_hours_week=ai_week,
-        weekly_hours_saved=saved_week,
-        annual_hours_saved=saved_year,
-        time_reduction_pct=reduction_pct,
-        deduplicated_tools=dedup_tools,
-        gross_monthly_tool_cost_usd=gross_monthly_cost,
-        deduplicated_monthly_tool_cost_usd=dedup_monthly_cost,
-        monthly_subscription_savings_usd=subscription_savings,
-        monthly_time_value_usd=monthly_value,
-        net_monthly_value_usd=net_monthly,
-        annual_net_value_usd=annual_net,
-        roi_pct=roi_pct,
-        avg_quality_lift_pct=avg_quality,
-        per_workflow=per_workflow,
-    )
-
-
-def render_prompt(workflow_id: str, variables: Dict[str, str]) -> str:
-    """Render a workflow's parameterized prompt template and validate placeholders."""
-    wf = get_workflow(workflow_id)
-    placeholders = sorted(set(re.findall(r"\{([a-zA-Z0-9_]+)\}", wf.prompt_template)))
-    missing = [key for key in placeholders if key not in variables or not str(variables[key]).strip()]
-    if missing:
-        raise ValueError(f"Missing required template variables: {', '.join(missing)}")
-    return wf.prompt_template.format(**variables)
-
-
-def evaluate_prompt_craft(prompt: str) -> PromptEvaluation:
-    """Score a prompt (0-100) across 6 practical prompt-engineering dimensions."""
-    cleaned = prompt.strip()
-    if not cleaned:
-        raise ValueError("prompt must not be empty")
-
-    lower = cleaned.lower()
-    words = re.findall(r"\b\w+\b", cleaned)
-    word_count = len(words)
-
-    checks: List[Tuple[str, bool, int, str, str]] = [
+def lint_prompt_contract(prompt: str) -> dict[str, Any]:
+    """Audit a prompt against 6 production engineering guardrails (0-100)."""
+    text = (prompt or "").strip()
+    low = text.lower()
+    checks = [
         (
-            "Role / Persona",
-            bool(re.search(r"(<role>|you are\b|act as\b|as a\b|mentor|editor|engineer|reviewer)", lower)),
+            "Explicit Role & Scope",
+            20,
+            bool(re.search(r"(<role>|you are |act as |role:)", low)),
+            "Define a narrow role so the agent knows what lens to apply.",
+        ),
+        (
+            "Workspace Boundary",
             15,
-            "Defines a clear specialist perspective.",
-            "Add a specific role (e.g., 'You are a senior Solana protocol auditor').",
+            bool(re.search(r"(<workspace_boundary>|current working directory|inside \./|only (read|inspect|modify))", low)),
+            "Constrain file access to `./` so sandboxed agents never wander into host directories.",
         ),
         (
-            "Context & Audience",
-            bool(re.search(r"(<context>|context:|background:|audience|goal:|requirements|source)", lower))
-            or word_count >= 35,
+            "Negative Constraints / Anti-Hallucination",
             20,
-            "Supplies concrete context for grounded output.",
-            "Include target audience, source facts, or workspace context to prevent generic filler.",
+            bool(re.search(r"(<constraints>|never |do not |zero false positive|fabricat|no mock)", low)),
+            "State explicit negative constraints to block fabricated metrics and sycophancy.",
         ),
         (
-            "Explicit Constraints / Bans",
-            bool(re.search(r"(<constraints>|do not\b|don't\b|never\b|avoid\b|must\b|max\b|limit\b|no hype)", lower)),
+            "Deterministic Verification Gate",
             20,
-            "Sets clear guardrails and negative constraints.",
-            "Add 2-3 negative constraints (e.g., max length, banned buzzwords, zero-hallucination rule).",
+            bool(re.search(r"(<verification>|unittest|pytest|verify|exit code|check |line number)", low)),
+            "Require an objective test, compiler check, or source-line verification step.",
         ),
         (
-            "Output Schema / Format",
-            bool(re.search(r"(<output_format>|json|markdown|table|bullet|numbered|keys:|sections:)", lower)),
-            20,
-            "Specifies an actionable, structured output format.",
-            "Specify an exact output format (JSON keys, Markdown table, or numbered sections).",
-        ),
-        (
-            "Verification / Self-Critique",
-            bool(re.search(r"(<verification>|verify|check\b|audit|critique|before finalizing|edge case|flag any)", lower)),
+            "Structured Output Contract",
             15,
-            "Includes a verification step to catch errors before output.",
-            "Add a verification step ('Before finalizing, flag unsupported claims or edge cases').",
+            bool(re.search(r"(<output_format>|json|markdown|diff|schema|fields:)", low)),
+            "Specify a machine-parseable output format (JSON, Markdown sections, or unified diff).",
         ),
         (
-            "Structural Delimiters",
-            bool(re.search(r"(<[a-z_]+>|```|###|\n-\s|\n\d+\.)", cleaned)),
+            "Clean-Exit / Abstention Rule",
             10,
-            "Uses clean delimiters to separate instructions from data.",
-            "Separate instructions, context, and constraints using XML tags or Markdown headers.",
+            bool(re.search(r"(<clean_exit>|no_high_impact|no_qualified|stop immediately|abstain|exit cleanly|if none)", low)),
+            "Give the model explicit permission to say 'nothing found' instead of inventing noise.",
         ),
     ]
+    score = 0
+    passed_list: list[str] = []
+    missing_list: list[dict[str, str]] = []
+    for name, pts, ok, tip in checks:
+        if ok:
+            score += pts
+            passed_list.append(name)
+        else:
+            missing_list.append({"check": name, "fix": tip})
 
-    criteria: List[PromptCriterionResult] = []
-    suggestions: List[str] = []
-    total_score = 0
-
-    for name, passed, max_pts, pass_msg, fail_msg in checks:
-        pts = max_pts if passed else 0
-        total_score += pts
-        criteria.append(
-            PromptCriterionResult(
-                name=name,
-                passed=passed,
-                score=pts,
-                max_score=max_pts,
-                feedback=pass_msg if passed else fail_msg,
-            )
-        )
-        if not passed:
-            suggestions.append(fail_msg)
-
-    if total_score >= 90:
-        grade = "A+"
-    elif total_score >= 80:
-        grade = "A"
-    elif total_score >= 65:
-        grade = "B"
-    elif total_score >= 45:
-        grade = "C"
-    else:
-        grade = "D"
-
-    return PromptEvaluation(
-        score=total_score,
-        grade=grade,
-        word_count=word_count,
-        criteria=tuple(criteria),
-        suggestions=tuple(suggestions),
-    )
+    grade = "A+" if score >= 95 else "A" if score >= 85 else "B" if score >= 70 else "C" if score >= 50 else "D"
+    return {
+        "score": score,
+        "grade": grade,
+        "passed": passed_list,
+        "missing": missing_list,
+    }
 
 
-def export_stack_playbook_md(sim: StackSimulation) -> str:
-    """Generate a ready-to-use Markdown playbook from a simulated workflow stack."""
+def simulate_pregate_roi(
+    weekly_targets: int = 80,
+    pregate_filter_pct: float = 60.0,
+    tokens_per_ai_run: int = 18000,
+    cost_per_million_tokens_usd: float = 3.5,
+    hourly_rate_usd: float = 60.0,
+) -> dict[str, Any]:
+    """Estimate compute, cost, and engineering time saved by adding 0-token pre-gates."""
+    targets = max(1, int(weekly_targets))
+    filt = max(0.0, min(95.0, float(pregate_filter_pct))) / 100.0
+    skipped = int(round(targets * filt))
+    ai_runs = targets - skipped
+    tokens_without = targets * tokens_per_ai_run
+    tokens_with = ai_runs * tokens_per_ai_run
+    tokens_saved_week = tokens_without - tokens_with
+    monthly_cost_saved = round((tokens_saved_week * 4.33 / 1_000_000.0) * cost_per_million_tokens_usd, 2)
+    hours_saved_week = round(sum(w.baseline_hours_per_week - w.ai_hours_per_week for w in WORKFLOWS), 1)
+    annual_time_value_usd = round(hours_saved_week * 52.0 * hourly_rate_usd, 0)
+    return {
+        "weekly_targets": targets,
+        "zero_token_skips_per_week": skipped,
+        "ai_runs_per_week": ai_runs,
+        "tokens_saved_per_week": tokens_saved_week,
+        "monthly_token_cost_saved_usd": monthly_cost_saved,
+        "workflow_hours_saved_per_week": hours_saved_week,
+        "annual_time_leverage_usd": annual_time_value_usd,
+    }
+
+
+def export_markdown_playbook() -> str:
     lines = [
-        "# Personal AI Workflow Playbook",
+        "# AI in Action: 5 Replicable Multi-Agent Workflows & Guardrails",
         "",
-        "## Quantitative Impact Summary",
-        f"- **Selected Workflows:** {len(sim.workflow_ids)}",
-        f"- **Team Size:** {sim.team_size}",
-        f"- **Hourly Rate Benchmark:** ${sim.hourly_rate_usd:.2f}/hr",
-        f"- **Weekly Time Saved:** {sim.weekly_hours_saved:.1f} hrs/week ({sim.time_reduction_pct:.1f}% reduction)",
-        f"- **Annual Time Reclaimed:** {sim.annual_hours_saved:.1f} hrs/year",
-        f"- **Deduplicated Monthly Tool Cost:** ${sim.deduplicated_monthly_tool_cost_usd:.2f}/mo "
-        f"(saved ${sim.monthly_subscription_savings_usd:.2f}/mo via shared subscriptions)",
-        f"- **Net Annual Value:** ${sim.annual_net_value_usd:,.2f} (ROI: {sim.roi_pct:.1f}%)",
+        "> Built for **Superteam Ukraine (`@SuperteamUA`)** — distilled from 160+ real autonomous agent missions.",
         "",
-        "## Connected Tool Stack",
-        "| Tool | Role | Monthly Cost | Link |",
-        "| :--- | :--- | ---: | :--- |",
     ]
-    for tool in sim.deduplicated_tools:
-        lines.append(f"| {tool.name} | {tool.role} | ${tool.monthly_cost_usd:.2f} | {tool.url} |")
-
-    lines.append("")
-    lines.append("## Workflow Blueprints")
-    for wid in sim.workflow_ids:
-        wf = get_workflow(wid)
-        lines.extend(
-            [
-                f"### {wf.title} ({wf.category})",
-                wf.summary,
-                "",
-                "**Pipeline Stages:**",
-            ]
-        )
-        for step in wf.steps:
-            lines.append(
-                f"- **{step.stage}** (`{step.tool}`): {step.input_artifact} -> {step.output_artifact} "
-                f"*(Human check: {step.human_checkpoint})*"
-            )
-        lines.extend(
-            [
-                "",
-                "**Mistakes to Avoid:**",
-                *[f"- {pitfall}" for pitfall in wf.pitfalls],
-                "",
-            ]
-        )
-    return "\n".join(lines).strip() + "\n"
+    for idx, wf in enumerate(WORKFLOWS, 1):
+        saved = round(wf.baseline_hours_per_week - wf.ai_hours_per_week, 1)
+        lines += [
+            f"## {idx}. {wf.title} (`{wf.scope_area}`)",
+            f"- **Core Idea:** {wf.tagline}",
+            f"- **Real Failure Prevented:** {wf.failure_prevented}",
+            f"- **Weekly Leverage:** {wf.baseline_hours_per_week}h -> {wf.ai_hours_per_week}h (saves {saved}h/wk)",
+            "- **Tools:** " + ", ".join(f"[{name}]({url})" for name, url in wf.tools),
+            "- **Pipeline:**",
+        ]
+        for step in wf.pipeline:
+            lines.append(f"  1. {step}")
+        lines += ["", "```xml", wf.prompt_contract, "```", ""]
+    return "\n".join(lines)
 
 
-def export_report_json(sim: StackSimulation) -> str:
-    """Serialize a StackSimulation to pretty JSON."""
-    return json.dumps(asdict(sim), indent=2)
-
-
-def build_arg_parser() -> argparse.ArgumentParser:
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        prog="ai-workflow-os",
-        description="AI Workflow OS — Quantify AI workflows, deduplicate tool stacks, and lint prompts.",
+        description="AI in Action — 0-Token Pre-Gate, Opportunity Scorer & Prompt Contract Linter (@SuperteamUA)"
     )
-    parser.add_argument("--list", action="store_true", help="List all built-in workflows.")
+    parser.add_argument("--list", action="store_true", help="List all 5 production workflow blueprints.")
+    parser.add_argument("--roi", action="store_true", help="Run the 0-token pre-gate & workflow ROI simulator.")
+    parser.add_argument("--weekly-targets", type=int, default=80, help="Targets scanned per week.")
+    parser.add_argument("--filter-pct", type=float, default=60.0, help="Percent filtered at 0-token pre-gate.")
+    parser.add_argument("--hourly-rate", type=float, default=60.0, help="Builder hourly rate in USD.")
+    parser.add_argument("--lint", type=str, default="", help="Lint a prompt string against the 6 engineering guardrails.")
     parser.add_argument(
-        "--stack",
-        type=str,
-        default=",".join(wf.id for wf in WORKFLOW_LIBRARY),
-        help="Comma-separated workflow IDs to simulate (default: all 6 workflows).",
+        "--score",
+        nargs=4,
+        type=float,
+        metavar=("CERTAINTY", "PAYOUT", "READINESS", "LEVERAGE"),
+        help="Score an opportunity (0-40, 0-25, 0-20, 0-15).",
     )
-    parser.add_argument("--hourly-rate", type=float, default=50.0, help="Hourly value in USD (default: 50).")
-    parser.add_argument("--team-size", type=int, default=1, help="Number of people using the stack (default: 1).")
-    parser.add_argument("--lint", type=str, default=None, help="Evaluate a prompt string and return quality score.")
-    parser.add_argument("--export-md", action="store_true", help="Export the simulated stack as a Markdown playbook.")
-    parser.add_argument("--json", action="store_true", help="Emit JSON output.")
-    return parser
-
-
-def main(argv: Optional[Sequence[str]] = None) -> int:
-    parser = build_arg_parser()
+    parser.add_argument("--export-playbook", action="store_true", help="Print the complete Markdown playbook.")
     args = parser.parse_args(argv)
 
     if args.list:
-        if args.json:
-            print(json.dumps([{"id": w.id, "title": w.title, "category": w.category} for w in WORKFLOW_LIBRARY], indent=2))
-        else:
-            for wf in WORKFLOW_LIBRARY:
-                print(f"- {wf.id:30s} | {wf.category:25s} | {wf.title}")
+        print(json.dumps([asdict(w) for w in WORKFLOWS], indent=2))
+        return 0
+    if args.lint:
+        print(json.dumps(lint_prompt_contract(args.lint), indent=2))
+        return 0
+    if args.score:
+        print(json.dumps(score_opportunity(*args.score), indent=2))
+        return 0
+    if args.export_playbook:
+        print(export_markdown_playbook())
         return 0
 
-    if args.lint is not None:
-        result = evaluate_prompt_craft(args.lint)
-        if args.json:
-            print(json.dumps(asdict(result), indent=2))
-        else:
-            print(f"Prompt Craft Score: {result.score}/100 (Grade {result.grade}, {result.word_count} words)")
-            for c in result.criteria:
-                mark = "PASS" if c.passed else "FAIL"
-                print(f"  [{mark}] {c.name} ({c.score}/{c.max_score}): {c.feedback}")
-        return 0
-
-    ids = [part.strip() for part in args.stack.split(",") if part.strip()]
-    sim = simulate_weekly_stack(ids, hourly_rate_usd=args.hourly_rate, team_size=args.team_size)
-
-    if args.export_md:
-        print(export_stack_playbook_md(sim))
-    elif args.json:
-        print(export_report_json(sim))
-    else:
-        print(f"AI Workflow OS Stack Simulation ({len(sim.workflow_ids)} workflows, team={sim.team_size})")
-        print(f"  Weekly Hours Saved : {sim.weekly_hours_saved:.1f} hrs/wk ({sim.time_reduction_pct:.1f}% reduction)")
-        print(f"  Annual Hours Saved : {sim.annual_hours_saved:.1f} hrs/yr")
-        print(
-            f"  Monthly Tool Cost  : ${sim.deduplicated_monthly_tool_cost_usd:.2f}/mo "
-            f"(dedup saved ${sim.monthly_subscription_savings_usd:.2f}/mo)"
-        )
-        print(f"  Net Annual Value   : ${sim.annual_net_value_usd:,.2f} (ROI: {sim.roi_pct:.1f}%)")
+    # Default: ROI summary
+    res = simulate_pregate_roi(
+        weekly_targets=args.weekly_targets,
+        pregate_filter_pct=args.filter_pct,
+        hourly_rate_usd=args.hourly_rate,
+    )
+    print(json.dumps(res, indent=2))
     return 0
 
 

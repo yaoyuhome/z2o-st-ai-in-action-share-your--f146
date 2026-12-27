@@ -1,156 +1,95 @@
-"""Unit tests for AI Workflow OS (app.py)."""
+"""Unit tests for AI in Action (@SuperteamUA) multi-agent guardrails & workflow toolkit."""
 
-import io
+from __future__ import annotations
+
 import json
+import subprocess
+import sys
 import unittest
-from contextlib import redirect_stdout
+from pathlib import Path
 
 import app
 
 
-class TestWorkflowLibrary(unittest.TestCase):
-    def test_covers_all_six_bounty_scope_areas(self) -> None:
-        expected_categories = {
-            "AI for Content Creation",
-            "AI for Project Building",
-            "AI for Personal Growth",
-            "AI Tools & Setups",
-            "AI Strategies & Tips",
-            "What's Next",
-        }
-        actual_categories = {wf.category for wf in app.WORKFLOW_LIBRARY}
-        self.assertEqual(actual_categories, expected_categories)
-
-    def test_all_workflows_have_valid_prompts_tools_and_steps(self) -> None:
-        for wf in app.WORKFLOW_LIBRARY:
-            self.assertGreater(wf.baseline_hours_per_week, wf.ai_hours_per_week)
-            self.assertGreaterEqual(len(wf.tools), 2)
-            self.assertGreaterEqual(len(wf.steps), 2)
-            self.assertGreaterEqual(len(wf.pitfalls), 3)
-            self.assertGreaterEqual(len(wf.replication_checklist), 3)
-            for tool in wf.tools:
-                self.assertTrue(tool.url.startswith("https://"))
-            # Every built-in template itself should pass high prompt craft standards
-            eval_result = app.evaluate_prompt_craft(wf.prompt_template)
+class TestAIInActionToolkit(unittest.TestCase):
+    def test_all_five_workflows_have_high_craft_prompt_contracts(self) -> None:
+        self.assertEqual(len(app.WORKFLOWS), 5)
+        for wf in app.WORKFLOWS:
+            res = app.lint_prompt_contract(wf.prompt_contract)
             self.assertGreaterEqual(
-                eval_result.score,
-                90,
-                f"Built-in prompt for {wf.id} scored {eval_result.score}: {eval_result.suggestions}",
+                res["score"],
+                95,
+                f"Workflow {wf.id} prompt contract scored {res['score']} (<95): {res['missing']}",
             )
+            self.assertGreater(wf.baseline_hours_per_week, wf.ai_hours_per_week)
+            for name, url in wf.tools:
+                self.assertTrue(name)
+                self.assertTrue(url.startswith("https://"))
 
-
-class TestROICalculations(unittest.TestCase):
-    def test_single_workflow_roi_math(self) -> None:
-        wf = app.get_workflow("solana_ship_sprint")
-        roi = app.calculate_workflow_roi(wf, hourly_rate_usd=60.0)
-        # 15.0 - 5.0 = 10.0 hrs/wk saved
-        self.assertEqual(roi.weekly_hours_saved, 10.0)
-        self.assertEqual(roi.annual_hours_saved, 520.0)
-        self.assertEqual(roi.time_reduction_pct, 66.7)
-        # Claude ($20) + Git ($0) = $20/mo
-        self.assertEqual(roi.monthly_tool_cost_usd, 20.0)
-        self.assertGreater(roi.net_monthly_value_usd, 2500.0)
-        self.assertGreater(roi.roi_pct, 10000.0)
-        self.assertLess(roi.payback_days, 1.0)
-
-    def test_stack_simulation_deduplicates_shared_subscriptions(self) -> None:
-        # Both workflows use Claude ($20/mo), so deduplication should save $20/mo
-        sim = app.simulate_weekly_stack(
-            ["content_repurpose_engine", "solana_ship_sprint"],
-            hourly_rate_usd=50.0,
-            team_size=1,
+    def test_zero_token_pregate_blocks_zombies_dogpiles_and_no_bounty(self) -> None:
+        ok = app.pregate_evaluate(
+            days_since_last_push=12,
+            competing_submissions=1,
+            has_static_signal=True,
+            cash_eligible=True,
         )
-        self.assertEqual(sim.gross_monthly_tool_cost_usd, 60.0)  # (20+20) + (20+0)
-        self.assertEqual(sim.deduplicated_monthly_tool_cost_usd, 40.0)  # Perplexity + Claude
-        self.assertEqual(sim.monthly_subscription_savings_usd, 20.0)
-        self.assertEqual(sim.weekly_hours_saved, 15.8)
+        self.assertTrue(ok["passed"])
+        self.assertEqual(ok["action"], "INVOKE_AI_SANDBOX")
+        self.assertEqual(ok["tokens_saved_estimate"], 0)
 
-    def test_team_size_scales_hours_and_costs(self) -> None:
-        solo = app.simulate_weekly_stack(["solana_ship_sprint"], hourly_rate_usd=50.0, team_size=1)
-        team = app.simulate_weekly_stack(["solana_ship_sprint"], hourly_rate_usd=50.0, team_size=3)
-        self.assertAlmostEqual(team.weekly_hours_saved, solo.weekly_hours_saved * 3, places=2)
-        self.assertAlmostEqual(
-            team.deduplicated_monthly_tool_cost_usd,
-            solo.deduplicated_monthly_tool_cost_usd * 3,
-            places=2,
+        blocked = app.pregate_evaluate(
+            days_since_last_push=240,
+            competing_submissions=15,
+            has_static_signal=False,
+            cash_eligible=False,
+            requires_unavailable_gate=True,
         )
+        self.assertFalse(blocked["passed"])
+        self.assertEqual(blocked["action"], "ZERO_TOKEN_SKIP")
+        self.assertGreater(blocked["tokens_saved_estimate"], 0)
+        self.assertEqual(len(blocked["reasons"]), 5)
 
-    def test_validation_errors(self) -> None:
-        with self.assertRaises(ValueError):
-            app.get_workflow("nonexistent_workflow")
-        with self.assertRaises(ValueError):
-            app.simulate_weekly_stack([], hourly_rate_usd=50.0)
-        with self.assertRaises(ValueError):
-            app.simulate_weekly_stack(["solana_ship_sprint"], hourly_rate_usd=-10.0)
-        with self.assertRaises(ValueError):
-            app.simulate_weekly_stack(["solana_ship_sprint"], team_size=0)
+    def test_opportunity_scorer_clamps_and_tiers_cleanly(self) -> None:
+        s_tier = app.score_opportunity(36, 22, 20, 14)
+        self.assertEqual(s_tier["score_total"], 92.0)
+        self.assertIn("S-Tier", s_tier["tier"])
 
+        skip = app.score_opportunity(5, 10, 8, 5)
+        self.assertEqual(skip["score_total"], 28.0)
+        self.assertIn("Skip", skip["tier"])
 
-class TestPromptCraftAndRendering(unittest.TestCase):
-    def test_prompt_linter_distinguishes_weak_and_strong_prompts(self) -> None:
-        weak = app.evaluate_prompt_craft("Write a thread about Solana.")
-        strong = app.evaluate_prompt_craft(
-            "<role>You are a senior Solana developer advocate.</role>\n"
-            "<context>Audience: Rust builders. Goal: Explain compressed NFTs.</context>\n"
-            "<constraints>Do not use hype buzzwords. Max 250 chars per post.</constraints>\n"
-            "<output_format>Return JSON with keys: hook, posts[].</output_format>\n"
-            "<verification>Before finalizing, verify all RPC method names.</verification>"
-        )
-        self.assertLess(weak.score, 40)
-        self.assertEqual(weak.grade, "D")
-        self.assertGreaterEqual(len(weak.suggestions), 4)
-        self.assertEqual(strong.score, 100)
-        self.assertEqual(strong.grade, "A+")
-        self.assertEqual(len(strong.suggestions), 0)
+        clamped = app.score_opportunity(999, 999, 999, 999)
+        self.assertEqual(clamped["score_total"], 100.0)
 
-    def test_empty_prompt_raises(self) -> None:
-        with self.assertRaises(ValueError):
-            app.evaluate_prompt_craft("   ")
+    def test_prompt_linter_distinguishes_weak_vs_production_contracts(self) -> None:
+        weak = app.lint_prompt_contract("Write a cool app for me.")
+        self.assertEqual(weak["grade"], "D")
+        self.assertLess(weak["score"], 30)
 
-    def test_render_prompt_success_and_missing_vars(self) -> None:
-        rendered = app.render_prompt(
-            "solana_ship_sprint",
-            {
-                "project_name": "SolWatch CLI",
-                "stack": "Python 3",
-                "requirements": "Track validator uptime.",
-            },
-        )
-        self.assertIn("SolWatch CLI", rendered)
-        self.assertIn("Track validator uptime.", rendered)
+        strong = app.lint_prompt_contract(app.WORKFLOWS[0].prompt_contract)
+        self.assertEqual(strong["grade"], "A+")
+        self.assertEqual(strong["score"], 100)
 
-        with self.assertRaises(ValueError):
-            app.render_prompt("solana_ship_sprint", {"project_name": "SolWatch CLI"})
+    def test_roi_simulator_and_playbook_export(self) -> None:
+        roi = app.simulate_pregate_roi(weekly_targets=100, pregate_filter_pct=60.0)
+        self.assertEqual(roi["zero_token_skips_per_week"], 60)
+        self.assertEqual(roi["ai_runs_per_week"], 40)
+        self.assertGreater(roi["tokens_saved_per_week"], 0)
+        self.assertGreater(roi["workflow_hours_saved_per_week"], 30.0)
 
+        md = app.export_markdown_playbook()
+        self.assertIn("@SuperteamUA", md)
+        self.assertIn("0-Token Pre-Gate", md)
 
-class TestExportsAndCLI(unittest.TestCase):
-    def test_markdown_and_json_exports(self) -> None:
-        sim = app.simulate_weekly_stack(["content_repurpose_engine", "local_first_agent_hub"])
-        md = app.export_stack_playbook_md(sim)
-        self.assertIn("# Personal AI Workflow Playbook", md)
-        self.assertIn("Research-to-Multi-Format Content Engine", md)
-        self.assertIn("Connected Tool Stack", md)
+    def test_cli_entrypoints_execute_cleanly(self) -> None:
+        script = str(Path(__file__).resolve().parent / "app.py")
+        p1 = subprocess.run([sys.executable, script, "--score", "34", "24", "20", "14"], capture_output=True, text=True, check=True)
+        d1 = json.loads(p1.stdout)
+        self.assertEqual(d1["score_total"], 92.0)
 
-        raw_json = app.export_report_json(sim)
-        parsed = json.loads(raw_json)
-        self.assertEqual(len(parsed["workflow_ids"]), 2)
-        self.assertEqual(parsed["deduplicated_monthly_tool_cost_usd"], 40.0)
-
-    def test_cli_list_lint_and_json(self) -> None:
-        buf = io.StringIO()
-        with redirect_stdout(buf):
-            rc = app.main(["--list", "--json"])
-        self.assertEqual(rc, 0)
-        items = json.loads(buf.getvalue())
-        self.assertEqual(len(items), 6)
-
-        buf2 = io.StringIO()
-        with redirect_stdout(buf2):
-            rc2 = app.main(["--lint", "Write a blog post", "--json"])
-        self.assertEqual(rc2, 0)
-        lint_out = json.loads(buf2.getvalue())
-        self.assertIn("score", lint_out)
-        self.assertLess(lint_out["score"], 40)
+        p2 = subprocess.run([sys.executable, script, "--roi", "--weekly-targets", "100"], capture_output=True, text=True, check=True)
+        d2 = json.loads(p2.stdout)
+        self.assertEqual(d2["weekly_targets"], 100)
 
 
 if __name__ == "__main__":
